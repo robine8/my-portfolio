@@ -5,7 +5,7 @@ import {
   Loading,
   Navbar,
 } from "@/components/index";
-import { useSEO } from "@/hooks/useSEO";
+import { useSEO } from "@/hooks/useSEO.js";
 import { useVisitorTracking } from "@/hooks/useVisitorTracking";
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
