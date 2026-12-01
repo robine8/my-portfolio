@@ -16,7 +16,7 @@ export const useVisitorTracking = () => {
 
   useEffect(() => {
     if (!API_URL || EXCLUDED_PATHS.includes(location.pathname)) return;
-    fetch(`${API_URL}/visitors/track`, {
+    fetch(`${API_URL}/api/v1/visitors/track`,  {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -29,7 +29,7 @@ export const useVisitorTracking = () => {
   useEffect(() => {
     if (!API_URL) return;
     const interval = setInterval(() => {
-      fetch(`${API_URL}/visitors/heartbeat`, {
+      fetch(`${API_URL}/api/v1/visitors/heartbeat`,  {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: "{}",
