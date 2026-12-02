@@ -1,24 +1,49 @@
+
 require('dotenv').config();
+
 const app = require('./src/app');
 const connectDB = require('./src/config/db');
 
-const PORT = process.env.PORT || 5000;
+let dbPromise;
 
-const REQUIRED_ENV = ['MONGODB_URI', 'FRONTEND_URL'];
-const missing = REQUIRED_ENV.filter((k) => !process.env[k]);
-if (missing.length) {
-  console.error(`[server] Missing required env vars: ${missing.join(', ')}`);
-  process.exit(1);
-}
+const ensureDB = () => {
+  if (!dbPromise) {
+    dbPromise = connectDB().catch((error) => {
+      dbPromise = null;
+      throw error;
+    });
+  }
 
-const start = async () => {
-  await connectDB();
-  app.listen(PORT, () => {
-    console.log(`[server] running on port ${PORT} in ${process.env.NODE_ENV} mode`);
-  });
+  return dbPromise;
 };
 
-start().catch((err) => {
-  console.error('[server] failed to start:', err.message);
-  process.exit(1);
-});
+// Vercel serverless handler
+module.exports = async (req, res) => {
+  try {
+    await ensureDB();
+    return app(req, res);
+  } catch (error) {
+    console.error('[server] initialization failed:', error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Server initialization failed',
+    });
+  }
+};
+
+// Local development server
+if (!process.env.VERCEL) {
+  const PORT = process.env.PORT || 5000;
+
+  ensureDB()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`[server] running locally on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error('[server] failed to start:', error.message);
+      process.exit(1);
+    });
+}

@@ -9,6 +9,8 @@ app.set('trust proxy', 1);
 
 const ALLOWED_ORIGINS = [
   process.env.FRONTEND_URL,
+  'https://my-portfolio-aucs.vercel.app',
+  'https://my-portfolio-aucs-5huak25gy-robrobine197-9416s-projects.vercel.app',
   'http://localhost:5173',
   'http://localhost:4173',
 ].filter(Boolean);
@@ -20,12 +22,12 @@ app.use(
       if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
       cb(null, false);
     },
-    methods: ['GET', 'POST', 'PATCH', 'DELETE'],
+    methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'X-Admin-Key'],
   }),
 );
 app.use(express.json({ limit: '10kb' }));
-
+app.get('/', (req, res) => res.json({ status: 'API is running' }));
 app.use('/api/v1', routes);
 
 app.use((req, res) => {
