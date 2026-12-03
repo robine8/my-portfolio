@@ -36,23 +36,23 @@ const MONTHS_SHORT = [
   "Dec",
 ];
 
+
 const parseDate = (str) => {
   if (!str) return null;
-  try {
-    const [datePart, rest] = str.split(", ");
-    if (!rest) return null;
-    const [timeStr, meridiem] = rest.trim().split(" ");
-    let [h, m, s] = timeStr.split(":").map(Number);
-    const mer = meridiem?.toLowerCase();
-    if (mer === "pm" && h !== 12) h += 12;
-    if (mer === "am" && h === 12) h = 0;
-    return new Date(
-      `${datePart} ${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`,
-    );
-  } catch {
-    return null;
-  }
+
+  const date = new Date(str);
+
+  return Number.isNaN(date.getTime()) ? null : date;
 };
+
+
+const fmtHour = (h) => {
+  if (h === 0) return "12am";
+  if (h < 12) return `${h}am`;
+  if (h === 12) return "12pm";
+  return `${h - 12}pm`;
+};
+
 
 const fmtHour = (h) => {
   if (h === 0) return "12am";
