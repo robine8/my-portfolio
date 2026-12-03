@@ -11,6 +11,8 @@ const ALLOWED_ORIGINS = [
   process.env.FRONTEND_URL,
   'https://my-portfolio-aucs.vercel.app',
   'https://my-portfolio-aucs-5huak25gy-robrobine197-9416s-projects.vercel.app',
+  'https://my-portfolio-oidow4a3s-robrobine197-9416s-projects.vercel.app',
+  'https://my-portfolio-kohl-five-14.vercel.app',
   'http://localhost:5173',
   'http://localhost:4173',
 ].filter(Boolean);
