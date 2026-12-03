@@ -1,9 +1,11 @@
 
 {
+  "id": "/",
   "name": "Robera Bekele Portfolio",
   "short_name": "Robera",
   "description": "Robera Bekele - Full Stack Developer Portfolio",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000"
