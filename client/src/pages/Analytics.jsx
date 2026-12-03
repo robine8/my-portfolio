@@ -1,10 +1,16 @@
+
 import { ScrollAnimation } from "@/components/ScrollAnimation";
 import { AnimatePresence, motion } from "framer-motion";
-import { BarChart2, RefreshCw, Repeat2, TrendingUp, Users } from "lucide-react";
+import {
+  BarChart2,
+  RefreshCw,
+  Repeat2,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const API_URL = import.meta.env.VITE_TRACKER_API_URL;
-console.log("Tracker API URL:", API_URL);
 const COOLDOWN_SEC = 30;
 
 const CHART_PERIODS = [
@@ -22,20 +28,11 @@ const PAGE_PERIODS = [
 ];
 
 const MONTHS_SHORT = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+// ── Date Helpers ─────────────────────────────────────────────────────────────
 
 const parseDate = (str) => {
   if (!str) return null;
@@ -45,44 +42,41 @@ const parseDate = (str) => {
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
-
-
-
-
-const fmtHour = (h) => {
-  if (h === 0) return "12am";
-  if (h < 12) return `${h}am`;
-  if (h === 12) return "12pm";
-  return `${h - 12}pm`;
+const fmtHour = (hour) => {
+  if (hour === 0) return "12am";
+  if (hour < 12) return `${hour}am`;
+  if (hour === 12) return "12pm";
+  return `${hour - 12}pm`;
 };
+
+// ── Visitor Chart Data ───────────────────────────────────────────────────────
 
 const getChartData = (visitors, chartPeriod) => {
   const now = new Date();
 
-  const isToday = (value) => {
-    const date = parseDate(value);
+  const getVisitDate = (visitor) => {
     return (
-      date &&
-      date.getFullYear() === now.getFullYear() &&
-      date.getMonth() === now.getMonth() &&
-      date.getDate() === now.getDate()
+      parseDate(visitor.lastSeenAt) ||
+      parseDate(visitor.firstVisitAt)
     );
   };
 
+  // TODAY: 24 hourly buckets
   if (chartPeriod === "today") {
     const buckets = Array(24).fill(0);
 
     visitors.forEach((visitor) => {
-      if (isToday(visitor.firstVisitAt) || isToday(visitor.lastSeenAt)) {
-        const date = parseDate(visitor.firstVisitAt);
-        const lastSeen = parseDate(visitor.lastSeenAt);
-        const hit = isToday(lastSeen) ? lastSeen : date;
+      const date = getVisitDate(visitor);
 
-        if (hit) buckets[hit.getHours()]++;
+      if (
+        date &&
+        date.getFullYear() === now.getFullYear() &&
+        date.getMonth() === now.getMonth() &&
+        date.getDate() === now.getDate()
+      ) {
+        buckets[date.getHours()]++;
       }
     });
-
-    console.log("Today's visitors:", buckets.reduce((a, b) => a + b, 0));
 
     return buckets.map((value, hour) => ({
       label: hour % 4 === 0 ? fmtHour(hour) : "",
@@ -91,23 +85,99 @@ const getChartData = (visitors, chartPeriod) => {
     }));
   }
 
-  // Keep your existing month and year logic here.
+  // MONTH: daily buckets for the current month
+  if (chartPeriod === "month") {
+    const daysInMonth = new Date(
+      now.getFullYear(),
+      now.getMonth() + 1,
+      0,
+    ).getDate();
+
+    const buckets = Array(daysInMonth).fill(0);
+
+    visitors.forEach((visitor) => {
+      const date = getVisitDate(visitor);
+
+      if (
+        date &&
+        date.getFullYear() === now.getFullYear() &&
+        date.getMonth() === now.getMonth()
+      ) {
+        buckets[date.getDate() - 1]++;
+      }
+    });
+
+    return buckets.map((value, index) => ({
+      label:
+        index === 0 ||
+        (index + 1) % 5 === 0 ||
+        index === daysInMonth - 1
+          ? String(index + 1)
+          : "",
+      fullLabel: `${MONTHS_SHORT[now.getMonth()]} ${index + 1}`,
+      value,
+    }));
+  }
+
+  // YEAR: monthly buckets for the current year
+  if (chartPeriod === "year") {
+    const buckets = Array(12).fill(0);
+
+    visitors.forEach((visitor) => {
+      const date = getVisitDate(visitor);
+
+      if (date && date.getFullYear() === now.getFullYear()) {
+        buckets[date.getMonth()]++;
+      }
+    });
+
+    return buckets.map((value, index) => ({
+      label: MONTHS_SHORT[index],
+      fullLabel: `${MONTHS_SHORT[index]} ${now.getFullYear()}`,
+      value,
+    }));
+  }
+
   return [];
 };
 
+// ── Page Period Helpers ──────────────────────────────────────────────────────
+
 const getPeriodFilterStart = (key) => {
   const now = new Date();
+
   switch (key) {
     case "today":
-      return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate(),
+      );
+
     case "1week":
-      return new Date(now.setDate(now.getDate() - 7));
+      return new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+
     case "1month":
-      return new Date(now.setMonth(now.getMonth() - 1));
+      return new Date(
+        now.getFullYear(),
+        now.getMonth() - 1,
+        now.getDate(),
+      );
+
     case "6months":
-      return new Date(now.setMonth(now.getMonth() - 6));
+      return new Date(
+        now.getFullYear(),
+        now.getMonth() - 6,
+        now.getDate(),
+      );
+
     case "1year":
-      return new Date(now.setFullYear(now.getFullYear() - 1));
+      return new Date(
+        now.getFullYear() - 1,
+        now.getMonth(),
+        now.getDate(),
+      );
+
     default:
       return new Date(0);
   }
@@ -115,56 +185,77 @@ const getPeriodFilterStart = (key) => {
 
 const filterByPeriod = (visitors, key) => {
   const start = getPeriodFilterStart(key);
-  return visitors.filter((v) => {
-    const l = parseDate(v.lastSeenAt),
-      f = parseDate(v.firstVisitAt);
-    return (l && l >= start) || (f && f >= start);
+
+  return visitors.filter((visitor) => {
+    const last = parseDate(visitor.lastSeenAt);
+    const first = parseDate(visitor.firstVisitAt);
+
+    return (
+      (last && last >= start) ||
+      (first && first >= start)
+    );
   });
 };
 
 const getPageCounts = (visitors) => {
   const map = {};
-  visitors.forEach((v) =>
-    (v.pagesVisited || []).forEach((p) => {
-      map[p] = (map[p] || 0) + 1;
-    }),
-  );
+
+  visitors.forEach((visitor) => {
+    (visitor.pagesVisited || []).forEach((page) => {
+      map[page] = (map[page] || 0) + 1;
+    });
+  });
+
   return Object.entries(map)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
 };
 
-// ── Column Chart ──────────────────────────────────────────────────────────────
+// ── Column Chart ─────────────────────────────────────────────────────────────
 
 const ColumnChart = ({ data }) => {
   const [tooltip, setTooltip] = useState(null);
 
   const n = data.length;
-  if (!n)
+
+  if (!n) {
     return (
       <div className="flex items-center justify-center h-40 text-gray-600 text-sm">
         No data for this period
       </div>
     );
+  }
 
   const maxVal = Math.max(...data.map((d) => d.value), 1);
-  const W = 620,
-    H = 230;
-  const pL = 36,
-    pR = 16,
-    pB = 40,
-    pT = 28;
+  const W = 620;
+  const H = 230;
+  const pL = 36;
+  const pR = 16;
+  const pB = 40;
+  const pT = 28;
   const chartH = H - pB - pT;
   const chartW = W - pL - pR;
+
   const maxBarW = n <= 12 ? 28 : n <= 20 ? 13 : 8;
-  const barW = Math.min(maxBarW, Math.floor((chartW / n) * 0.52));
+  const barW = Math.min(
+    maxBarW,
+    Math.floor((chartW / n) * 0.52),
+  );
   const spacing = (chartW - n * barW) / (n + 1);
 
   const handleBarEnter = (i, d) => {
     if (!d.value) return;
-    const barH = Math.max((d.value / maxVal) * chartH, 2);
-    const barCenterX = pL + spacing + i * (barW + spacing) + barW / 2;
+
+    const barH = Math.max(
+      (d.value / maxVal) * chartH,
+      2,
+    );
+
+    const barCenterX =
+      pL + spacing + i * (barW + spacing) + barW / 2;
+
     const barTopY = pT + chartH - barH;
+
     setTooltip({
       idx: i,
       leftPct: (barCenterX / W) * 100,
@@ -177,7 +268,10 @@ const ColumnChart = ({ data }) => {
   return (
     <div className="overflow-x-auto -mx-2 px-2">
       <div className="min-w-[320px]">
-        <div className="relative w-full" onMouseLeave={() => setTooltip(null)}>
+        <div
+          className="relative w-full"
+          onMouseLeave={() => setTooltip(null)}
+        >
           <AnimatePresence>
             {tooltip && (
               <motion.div
@@ -214,8 +308,10 @@ const ColumnChart = ({ data }) => {
                       margin: 0,
                     }}
                   >
-                    {tooltip.value} visitor{tooltip.value !== 1 ? "s" : ""}
+                    {tooltip.value} visitor
+                    {tooltip.value !== 1 ? "s" : ""}
                   </p>
+
                   {tooltip.label && (
                     <p
                       style={{
@@ -232,6 +328,7 @@ const ColumnChart = ({ data }) => {
               </motion.div>
             )}
           </AnimatePresence>
+
           <svg
             viewBox={`0 0 ${W} ${H}`}
             className="w-full h-auto overflow-visible"
@@ -239,6 +336,7 @@ const ColumnChart = ({ data }) => {
           >
             {[1, 0.75, 0.5, 0.25, 0].map((ratio, gi) => {
               const y = pT + chartH * (1 - ratio);
+
               return (
                 <g key={gi}>
                   <line
@@ -248,8 +346,11 @@ const ColumnChart = ({ data }) => {
                     y2={y}
                     stroke="rgba(255,255,255,0.06)"
                     strokeWidth="1"
-                    strokeDasharray={ratio === 1 ? "none" : "3,3"}
+                    strokeDasharray={
+                      ratio === 1 ? "none" : "3,3"
+                    }
                   />
+
                   <text
                     x={pL - 6}
                     y={y + 4}
@@ -262,14 +363,19 @@ const ColumnChart = ({ data }) => {
                 </g>
               );
             })}
+
             {data.map((d, i) => {
               const barH = Math.max(
                 (d.value / maxVal) * chartH,
                 d.value > 0 ? 2 : 0,
               );
-              const x = pL + spacing + i * (barW + spacing);
+
+              const x =
+                pL + spacing + i * (barW + spacing);
+
               const y = pT + chartH - barH;
               const active = tooltip?.idx === i;
+
               return (
                 <g key={i}>
                   <rect
@@ -284,8 +390,11 @@ const ColumnChart = ({ data }) => {
                     }
                     rx="3"
                     onMouseEnter={() => handleBarEnter(i, d)}
-                    style={{ cursor: d.value > 0 ? "pointer" : "default" }}
+                    style={{
+                      cursor: d.value > 0 ? "pointer" : "default",
+                    }}
                   />
+
                   {d.value > 0 && (
                     <rect
                       x={x}
@@ -301,6 +410,7 @@ const ColumnChart = ({ data }) => {
                       style={{ pointerEvents: "none" }}
                     />
                   )}
+
                   {d.label && (
                     <text
                       x={x + barW / 2}
@@ -322,25 +432,26 @@ const ColumnChart = ({ data }) => {
   );
 };
 
-// ── Horizontal Bar Chart ──────────────────────────────────────────────────────
+// ── Horizontal Bar Chart ─────────────────────────────────────────────────────
 
 const HorizontalBarChart = ({ data }) => {
-  if (!data.length)
+  if (!data.length) {
     return (
       <div className="flex items-center justify-center h-32 text-gray-600 text-sm">
         No data for this period
       </div>
     );
+  }
 
   const maxVal = Math.max(...data.map((d) => d[1]), 1);
-  const rowH = 28,
-    barH = 14,
-    barPadT = (rowH - barH) / 2;
-  const H = data.length * rowH + 16,
-    W = 500;
-  const labelW = 90,
-    countW = 36,
-    barAreaW = W - labelW - countW;
+  const rowH = 28;
+  const barH = 14;
+  const barPadT = (rowH - barH) / 2;
+  const H = data.length * rowH + 16;
+  const W = 500;
+  const labelW = 90;
+  const countW = 36;
+  const barAreaW = W - labelW - countW;
 
   return (
     <div className="overflow-x-auto -mx-2 px-2">
@@ -351,9 +462,14 @@ const HorizontalBarChart = ({ data }) => {
           preserveAspectRatio="xMidYMid meet"
         >
           {data.map(([page, count], i) => {
-            const bW = Math.max((count / maxVal) * barAreaW, count > 0 ? 3 : 0);
-            const y = i * rowH + 8,
-              centerY = y + barPadT + barH / 2;
+            const bW = Math.max(
+              (count / maxVal) * barAreaW,
+              count > 0 ? 3 : 0,
+            );
+
+            const y = i * rowH + 8;
+            const centerY = y + barPadT + barH / 2;
+
             return (
               <g key={page}>
                 <text
@@ -366,6 +482,7 @@ const HorizontalBarChart = ({ data }) => {
                 >
                   {page === "/" ? "/home" : page}
                 </text>
+
                 <rect
                   x={labelW}
                   y={y + barPadT}
@@ -374,6 +491,7 @@ const HorizontalBarChart = ({ data }) => {
                   fill="rgba(255,255,255,0.04)"
                   rx="3"
                 />
+
                 <rect
                   x={labelW}
                   y={y + barPadT}
@@ -382,6 +500,7 @@ const HorizontalBarChart = ({ data }) => {
                   fill="rgba(255,255,255,0.72)"
                   rx="3"
                 />
+
                 <text
                   x={labelW + barAreaW + 8}
                   y={centerY}
@@ -401,7 +520,7 @@ const HorizontalBarChart = ({ data }) => {
   );
 };
 
-// ── Period Tab Bar ────────────────────────────────────────────────────────────
+// ── Period Tabs ──────────────────────────────────────────────────────────────
 
 const PeriodTabs = ({ periods, active, onChange }) => (
   <div className="flex gap-1 overflow-x-auto pb-1 scrollbar-none flex-shrink-0">
@@ -421,7 +540,7 @@ const PeriodTabs = ({ periods, active, onChange }) => (
   </div>
 );
 
-// ── Main Component ────────────────────────────────────────────────────────────
+// ── Main Analytics Component ─────────────────────────────────────────────────
 
 const Analytics = () => {
   const [visitors, setVisitors] = useState([]);
@@ -436,31 +555,45 @@ const Analytics = () => {
 
   const startCooldown = useCallback(() => {
     clearInterval(cooldownRef.current);
+
     setCooldown(COOLDOWN_SEC);
+
     cooldownRef.current = setInterval(() => {
       setCooldown((prev) => {
         if (prev <= 1) {
           clearInterval(cooldownRef.current);
           return 0;
         }
+
         return prev - 1;
       });
     }, 1000);
   }, []);
 
-  useEffect(() => () => clearInterval(cooldownRef.current), []);
+  useEffect(() => {
+    return () => clearInterval(cooldownRef.current);
+  }, []);
 
   const fetchData = useCallback(async () => {
     if (!API_URL) {
       setError("API URL not configured.");
       return;
     }
+
     setLoading(true);
     setError("");
+
     try {
-      const res = await fetch(`${API_URL}/api/v1/visitors`);
-      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      const res = await fetch(
+        `${API_URL}/api/v1/visitors`,
+      );
+
+      if (!res.ok) {
+        throw new Error(`Server error: ${res.status}`);
+      }
+
       const json = await res.json();
+
       setVisitors(json.data || []);
       setLastFetched(new Date());
     } catch (e) {
@@ -478,8 +611,17 @@ const Analytics = () => {
   const isRefreshDisabled = loading || cooldown > 0;
 
   const chartData = getChartData(visitors, chartPeriod);
-  const chartTotal = chartData.reduce((s, d) => s + d.value, 0);
-  const filteredVisitors = filterByPeriod(visitors, activePeriodTab);
+
+  const chartTotal = chartData.reduce(
+    (sum, item) => sum + item.value,
+    0,
+  );
+
+  const filteredVisitors = filterByPeriod(
+    visitors,
+    activePeriodTab,
+  );
+
   const pageData = getPageCounts(filteredVisitors);
 
   const dateLabel =
@@ -498,46 +640,56 @@ const Analytics = () => {
 
   return (
     <div className="min-h-screen pt-20 px-3 sm:px-4 max-w-6xl mx-auto pb-20">
-      {/* ── Page Header ── */}
+      {/* Page Header */}
       <ScrollAnimation>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 sm:mb-10 gap-3 sm:gap-4">
           <div className="flex items-center gap-3">
             <BarChart2 className="w-7 h-7 sm:w-8 sm:h-8" />
+
             <h2 className="text-3xl sm:text-4xl font-bold gradient-text">
               Analytics
             </h2>
           </div>
+
           <div className="flex items-center gap-3">
             {lastFetched && (
               <span className="text-gray-500 text-xs">
                 Updated {lastFetched.toLocaleTimeString()}
               </span>
             )}
+
             <button
               onClick={fetchData}
               disabled={isRefreshDisabled}
               title={
-                cooldown > 0 ? `Available in ${cooldown}s` : "Refresh data"
+                cooldown > 0
+                  ? `Available in ${cooldown}s`
+                  : "Refresh data"
               }
-              className={`relative flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 overflow-hidden
-                ${
-                  isRefreshDisabled
-                    ? "bg-white/5 text-gray-500 cursor-not-allowed"
-                    : "bg-white/10 hover:bg-white/15 text-white cursor-pointer"
-                }`}
+              className={`relative flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-medium transition-all duration-200 overflow-hidden ${
+                isRefreshDisabled
+                  ? "bg-white/5 text-gray-500 cursor-not-allowed"
+                  : "bg-white/10 hover:bg-white/15 text-white cursor-pointer"
+              }`}
             >
-              {/* cooldown progress bar */}
               {cooldown > 0 && (
                 <motion.div
                   className="absolute inset-0 bg-white/5 origin-left"
                   initial={{ scaleX: 1 }}
                   animate={{ scaleX: 0 }}
-                  transition={{ duration: COOLDOWN_SEC, ease: "linear" }}
+                  transition={{
+                    duration: COOLDOWN_SEC,
+                    ease: "linear",
+                  }}
                 />
               )}
+
               <RefreshCw
-                className={`w-4 h-4 relative z-10 ${loading ? "animate-spin" : ""}`}
+                className={`w-4 h-4 relative z-10 ${
+                  loading ? "animate-spin" : ""
+                }`}
               />
+
               <span className="relative z-10 min-w-[60px] text-center">
                 {loading
                   ? "Loading…"
@@ -562,26 +714,30 @@ const Analytics = () => {
         </div>
       ) : (
         <>
-          {/* ── Visitor Count ── */}
+          {/* Visitor Count */}
           <ScrollAnimation>
             <div className="bg-gray-800/50 border border-white/5 rounded-xl p-4 sm:p-6 backdrop-blur-sm mb-4 sm:mb-6">
               <div className="flex flex-col gap-3 mb-4 sm:mb-6">
                 <div className="flex items-center gap-2 flex-wrap">
                   <Users className="w-5 h-5 text-gray-400 flex-shrink-0" />
+
                   <h3 className="text-base sm:text-lg font-semibold text-white">
                     Visitor Count
                   </h3>
+
                   <span className="text-xs text-gray-500">
-                    {chartTotal} visitor{chartTotal !== 1 ? "s" : ""} ·{" "}
-                    {dateLabel}
+                    {chartTotal} visitor
+                    {chartTotal !== 1 ? "s" : ""} · {dateLabel}
                   </span>
                 </div>
+
                 <PeriodTabs
                   periods={CHART_PERIODS}
                   active={chartPeriod}
                   onChange={setChartPeriod}
                 />
               </div>
+
               <AnimatePresence mode="wait">
                 <motion.div
                   key={chartPeriod}
@@ -596,22 +752,25 @@ const Analytics = () => {
             </div>
           </ScrollAnimation>
 
-          {/* ── Most Visited Pages ── */}
+          {/* Most Visited Pages */}
           <ScrollAnimation>
             <div className="bg-gray-800/50 border border-white/5 rounded-xl p-4 sm:p-6 backdrop-blur-sm mb-4 sm:mb-6">
               <div className="flex flex-col gap-3 mb-4 sm:mb-5">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-5 h-5 text-gray-400 flex-shrink-0" />
+
                   <h3 className="text-base sm:text-lg font-semibold text-white">
                     Most Visited Pages
                   </h3>
                 </div>
+
                 <PeriodTabs
                   periods={PAGE_PERIODS}
                   active={activePeriodTab}
                   onChange={setActivePeriodTab}
                 />
               </div>
+
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activePeriodTab}
@@ -626,32 +785,52 @@ const Analytics = () => {
             </div>
           </ScrollAnimation>
 
-          {/* ── Repeat Visitors ── */}
+          {/* Repeat Visitors */}
           <ScrollAnimation>
             <div className="bg-gray-800/50 border border-white/5 rounded-xl p-4 sm:p-6 backdrop-blur-sm">
               <div className="flex items-center gap-2 mb-6">
                 <Repeat2 className="w-5 h-5 text-gray-400" />
+
                 <h3 className="text-base sm:text-lg font-semibold text-white">
                   Repeat Visitors
                 </h3>
+
                 <span className="text-xs text-gray-500 ml-1">
                   (visitCount &gt; 1)
                 </span>
               </div>
+
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-4">
                 {PAGE_PERIODS.map(({ key, label }) => {
-                  const pv = filterByPeriod(visitors, key);
-                  const repeat = pv.filter((v) => v.visitCount > 1).length;
-                  const total = pv.length;
+                  const periodVisitors = filterByPeriod(
+                    visitors,
+                    key,
+                  );
+
+                  const repeat = periodVisitors.filter(
+                    (visitor) => visitor.visitCount > 1,
+                  ).length;
+
+                  const total = periodVisitors.length;
+
                   const pct =
-                    total > 0 ? Math.round((repeat / total) * 100) : 0;
+                    total > 0
+                      ? Math.round((repeat / total) * 100)
+                      : 0;
+
                   return (
                     <div
                       key={key}
                       className="bg-white/5 rounded-xl p-4 border border-white/5 hover:border-white/10 transition-colors"
                     >
-                      <p className="text-xs text-gray-500 mb-2">{label}</p>
-                      <p className="text-3xl font-bold text-white">{repeat}</p>
+                      <p className="text-xs text-gray-500 mb-2">
+                        {label}
+                      </p>
+
+                      <p className="text-3xl font-bold text-white">
+                        {repeat}
+                      </p>
+
                       <p className="text-xs text-gray-500 mt-1">
                         {pct}% of {total}
                       </p>
