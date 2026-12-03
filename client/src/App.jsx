@@ -1,3 +1,4 @@
+
 import {
   Background3D,
   ErrorBoundary,
@@ -5,8 +6,10 @@ import {
   Loading,
   Navbar,
 } from "@/components/index";
+
 import { useSEO } from "@/hooks/useSEO.js";
 import { useVisitorTracking } from "@/hooks/useVisitorTracking";
+
 import { Suspense, lazy } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 
@@ -30,7 +33,9 @@ function AppLayout() {
       <ErrorBoundary fallback={null}>
         <Background3D />
       </ErrorBoundary>
+
       <Navbar />
+
       <main className="flex-grow">
         <ErrorBoundary>
           <Suspense fallback={<Loading />}>
@@ -49,6 +54,7 @@ function AppLayout() {
           </Suspense>
         </ErrorBoundary>
       </main>
+
       <Footer />
     </div>
   );
