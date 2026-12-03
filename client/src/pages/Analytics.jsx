@@ -64,6 +64,14 @@ const fmtHour = (h) => {
 const getChartData = (visitors, chartPeriod) => {
   const now = new Date();
 
+  console.log("ANALYTICS DEBUG:", {
+  now: now.toString(),
+  chartPeriod,
+  visitorCount: visitors.length,
+  firstVisitAt: visitors[0]?.firstVisitAt,
+  parsedDate: parseDate(visitors[0]?.firstVisitAt)?.toString(),
+});
+
   if (chartPeriod === "today") {
     const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const dayEnd = new Date(dayStart.getTime() + 86400000);
