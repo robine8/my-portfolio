@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-const API_URL = import.meta.env.VITE_API_URL;
+const API_URL = import.meta.env.VITE_TRACKER_API_URL;
 const INITIAL_FORM = { name: "", email: "", subject: "", message: "" };
 const PENDING_DURATION = 30;
 
