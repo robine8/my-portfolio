@@ -1,29 +1,65 @@
+const { Resend } = require("resend");
 const Contact = require('../model/Contact.model');
 
 const MAX_LIMIT = 100;
+
 
 const submitContact = async (req, res, next) => {
   try {
     const { name, email, subject, message } = req.body;
 
+    // 1. Save contact message in MongoDB
     const contact = await Contact.create({
       name,
       email,
       subject,
       message,
       ipAddress: req.ip,
-      userAgent: req.headers['user-agent'],
+      userAgent: req.headers["user-agent"],
     });
 
+    // 2. Send email notification using Resend
+    try {
+      const resend = new Resend(process.env.RESEND_API_KEY);
+
+      const { data, error } = await resend.emails.send({
+        from: "Portfolio Contact <onboarding@resend.dev>",
+        to: ["robrobine197@gmail.com"],
+        replyTo: email,
+        subject: `New Portfolio Message: ${subject}`,
+        text: `
+You received a new message from your portfolio.
+
+Name: ${name}
+Email: ${email}
+Subject: ${subject}
+
+Message:
+${message}
+        `,
+      });
+
+      if (error) {
+        console.error("Resend email error:", error);
+      } else {
+        console.log("Email notification sent:", data.id);
+      }
+    } catch (emailError) {
+      console.error("Email notification failed:", emailError);
+    }
+
+    // 3. Return success response
     return res.status(201).json({
       success: true,
       message: "Message received. I'll get back to you soon.",
       id: contact._id,
     });
+
   } catch (err) {
     next(err);
   }
 };
+
 
 const getAllContacts = async (req, res, next) => {
   try {
